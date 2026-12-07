@@ -217,16 +217,19 @@ function initFinder(el, start){
   const grid = el.querySelector('#finderGrid');
   if(!pathEl || !grid) return;
   const BASE = 'assets/imgs';
+  const THUMB = 'assets/thumbs';
   let segs = typeof start === 'string' && start ? start.split('/') : [];
   function cur(){ return segs.join('/'); }
-  function srcOf(name){ return BASE + '/' + (segs.length ? segs.join('/') + '/' : '') + name; }
+  function relOf(name){ return (segs.length ? segs.join('/') + '/' : '') + name; }
+  function srcOf(name){ return BASE + '/' + relOf(name); }
+  function thumbOf(name){ return THUMB + '/' + relOf(name).replace(/\.[^./]+$/, '.webp'); }
   function renderPath(){
     let h = '<span class="seg" data-i="-1">imgs</span>';
     segs.forEach((s, i) => h += `<span class="sep">/</span><span class="seg" data-i="${i}">${esc(s)}</span>`);
     pathEl.innerHTML = h;
   }
   function load(){
-    fetch('assets/imgs.json', { cache:'no-store' })
+    fetch('assets/imgs.json')
       .then(r => r.json())
       .then(manifest => {
         renderPath();
@@ -235,7 +238,7 @@ function initFinder(el, start){
         const files = cur ? (manifest[cur] || []) : [];
         let h = '';
         dirs.forEach(d => h += `<div class="tile folder" data-dir="${esc(d)}"><span class="fic">📁</span><span class="fname">${esc(d)}</span></div>`);
-        files.forEach(f => h += `<div class="tile file" data-file="${esc(f)}"><img src="${esc(srcOf(f))}" alt=""><span class="fname">${esc(f)}</span></div>`);
+        files.forEach(f => h += `<div class="tile file" data-file="${esc(f)}"><img src="${esc(thumbOf(f))}" data-full="${esc(srcOf(f))}" loading="lazy" decoding="async" width="60" height="60" alt=""><span class="fname">${esc(f)}</span></div>`);
         grid.innerHTML = h || '<div class="fempty">空目录</div>';
       })
       .catch(() => { grid.innerHTML = '<div class="fempty">加载失败</div>'; });
@@ -247,6 +250,12 @@ function initFinder(el, start){
     segs = i < 0 ? [] : segs.slice(0, i + 1);
     load();
   });
+  grid.addEventListener('error', e => {
+    const img = e.target;
+    if(!(img instanceof HTMLImageElement)) return;
+    const full = img.dataset.full;
+    if(full){ img.removeAttribute('data-full'); img.src = full; }
+  }, true);
   grid.addEventListener('click', e => {
     const folder = e.target.closest('.folder');
     if(folder){ segs.push(folder.dataset.dir); load(); return; }
