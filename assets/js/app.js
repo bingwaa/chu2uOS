@@ -804,12 +804,20 @@ function initSchedule(el){
   const img = el.querySelector('#schedImg');
   const hint = el.querySelector('.sched-hint');
   if(!img) return;
-  const url = (document.getElementById('scheduleMenu') || {}).dataset?.img || '';
-  if(!url){ if(hint) hint.textContent = '未配置图片链接'; return; }
-  img.src = url;
-  if(hint) hint.hidden = true;
-  img.onload = () => fitScheduleWindow(el, { w: img.naturalWidth, h: img.naturalHeight });
-  img.onerror = () => { if(hint){ hint.hidden = false; hint.textContent = '图片加载失败'; } };
+  const fail = msg => { if(hint){ hint.hidden = false; hint.textContent = msg; } };
+  fetch('assets/imgs.json')
+    .then(r => r.json())
+    .then(manifest => {
+      const list = manifest.week || [];
+      if(!list.length) return fail('暂无日程图');
+      img.onload = () => {
+        if(hint) hint.hidden = true;
+        fitScheduleWindow(el, { w: img.naturalWidth, h: img.naturalHeight });
+      };
+      img.onerror = () => fail('图片加载失败');
+      img.src = 'assets/imgs/week/' + list[list.length - 1];
+    })
+    .catch(() => fail('图片加载失败'));
 }
 (function(){
   const s = document.getElementById('scheduleMenu');
